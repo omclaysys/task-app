@@ -1,0 +1,58 @@
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { $api } from "@/lib/api/client";
+import type { Task } from "@/types/task";
+
+type UseTaskMutationsParams = {
+  tasksListOptions: ReturnType<typeof import("@/lib/api/client").$api.queryOptions>;
+  setShowCreate: (v: boolean) => void;
+  setNewTitle: (v: string) => void;
+  setNewDesc: (v: string) => void;
+  setEditing: (t: Task | null) => void;
+};
+
+export function useTaskMutations({
+  tasksListOptions,
+  setShowCreate,
+  setNewTitle,
+  setNewDesc,
+  setEditing,
+}: UseTaskMutationsParams) {
+  const queryClient = useQueryClient();
+
+  const createMutation = $api.useMutation("post", "/tasks", {
+    onSuccess: () => {
+      setShowCreate(false);
+      setNewTitle("");
+      setNewDesc("");
+      const key = tasksListOptions.queryKey;
+      queryClient.invalidateQueries({ queryKey: key });
+      queryClient.refetchQueries({ queryKey: key });
+      queryClient.invalidateQueries({ queryKey: ["get", "/tasks"] });
+    },
+    onError: () => {},
+  });
+
+  const updateMutation = $api.useMutation("put", "/tasks/{task_id}", {
+    onSuccess: () => {
+      setEditing(null);
+      const key = tasksListOptions.queryKey;
+      queryClient.invalidateQueries({ queryKey: key });
+      queryClient.refetchQueries({ queryKey: key });
+      queryClient.invalidateQueries({ queryKey: ["get", "/tasks"] });
+    },
+    onError: () => {},
+  });
+
+  const deleteMutation = $api.useMutation("delete", "/tasks/{task_id}", {
+    onSuccess: () => {
+      const key = tasksListOptions.queryKey;
+      queryClient.invalidateQueries({ queryKey: key });
+      queryClient.refetchQueries({ queryKey: key });
+      queryClient.invalidateQueries({ queryKey: ["get", "/tasks"] });
+    },
+    onError: () => {},
+  });
+
+  return { createMutation, updateMutation, deleteMutation };
+}
